@@ -1,0 +1,2672 @@
+{
+  "info": {
+    "_postman_id": "42bfb37f-cfdb-4b68-80bd-ca7a1c8fbb1f",
+    "name": "IBM Verify & Identity Agent (IIA) Collection",
+    "description": "Comprehensive Postman Collection containing all IBM Verify and IBM Identity Agent (IIA) MCP Server API calls. Covers OIDC user login, Token Exchange (RFC 8693 with RFC 9396 RAR), push MFA verifications, Shared Signals Framework (SSF) Antenna emitters, SCIM user/group management, events/audits streams, aggregated tenant reporting, admin provisioning, and the IIA MCP server REST control endpoints and tool dispatcher.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. User OIDC & Authorization",
+      "description": "Endpoints relating to user authentication and acquiring the initial clinician access token.",
+      "item": [
+        {
+          "name": "OIDC Authorize URL (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/oauth2/authorize?response_type=code&client_id={{VERIFY_UI_CLIENT_ID}}&redirect_uri=http://localhost:8765/cb&scope=openid+profile+email&code_challenge={{PKCE_CHALLENGE}}&code_challenge_method=S256&state={{STATE}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "oauth2",
+                "authorize"
+              ],
+              "query": [
+                {
+                  "key": "response_type",
+                  "value": "code"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{VERIFY_UI_CLIENT_ID}}"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "http://localhost:8765/cb"
+                },
+                {
+                  "key": "scope",
+                  "value": "openid+profile+email"
+                },
+                {
+                  "key": "code_challenge",
+                  "value": "{{PKCE_CHALLENGE}}"
+                },
+                {
+                  "key": "code_challenge_method",
+                  "value": "S256"
+                },
+                {
+                  "key": "state",
+                  "value": "{{STATE}}"
+                }
+              ]
+            },
+            "description": "Constructs the OIDC Authorize URL used by the UI. Open this in your browser to log in and capture the authorization code redirection on localhost:8765/cb."
+          },
+          "response": []
+        },
+        {
+          "name": "Exchange Auth Code for Token (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "authorization_code",
+                  "type": "text"
+                },
+                {
+                  "key": "code",
+                  "value": "{{AUTHORIZATION_CODE}}",
+                  "type": "text"
+                },
+                {
+                  "key": "redirect_uri",
+                  "value": "http://localhost:8765/cb",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{VERIFY_UI_CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "code_verifier",
+                  "value": "{{PKCE_VERIFIER}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{VERIFY_UI_CLIENT_SECRET}}",
+                  "type": "text",
+                  "description": "Optional/Required depending on whether UI app is confidential"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/oauth2/token",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Exchanges the authorization code captured from the redirect for an access token (CLINICIAN_TOKEN)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Token Exchange (RFC 8693 & RAR)",
+      "description": "Requests relating to performing standard RFC 8693 token exchange decorated with RFC 9396 RAR (Rich Authorization Requests). Supports DPoP (Sender Constraining).",
+      "item": [
+        {
+          "name": "Token Exchange Leg 1 (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "DPoP",
+                "value": "{{DPOP_PROOF}}",
+                "description": "Optional: Fresh DPoP Proof JWT when TOKEN_BINDING_MODE=dpop",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "urn:ietf:params:oauth:grant-type:token-exchange",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{VERIFY_TE_CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{VERIFY_TE_CLIENT_SECRET}}",
+                  "type": "text"
+                },
+                {
+                  "key": "subject_token",
+                  "value": "{{CLINICIAN_TOKEN}}",
+                  "type": "text"
+                },
+                {
+                  "key": "subject_token_type",
+                  "value": "urn:ietf:params:oauth:token-type:access_token",
+                  "type": "text"
+                },
+                {
+                  "key": "scope",
+                  "value": "healthcare:patient:read",
+                  "type": "text"
+                },
+                {
+                  "key": "authorization_details",
+                  "value": "[{\"type\":\"urn:smt:agent:healthcare\",\"operationDetails\":{\"action\":\"patient_read_vip\",\"mrn\":\"MRN123\"}}]",
+                  "type": "text",
+                  "description": "Rich Authorization Request (RAR) describing the action"
+                },
+                {
+                  "key": "actor_token",
+                  "value": "{{ACTOR_TOKEN}}",
+                  "type": "text",
+                  "description": "Optional: Vault-issued JWT identity token or SPIRE SVID",
+                  "disabled": true
+                },
+                {
+                  "key": "actor_token_type",
+                  "value": "urn:ietf:params:oauth:token-type:jwt",
+                  "type": "text",
+                  "description": "Optional: token type for actor token",
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/oauth2/token",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Leg 1 token exchange request.\n\n- If policy allows directly: Returns 200 OK with `access_token` containing the OBO (On Behalf Of) token.\n- If policy demands MFA: Returns 200 OK with `scope: \"mfa_challenge\"` and a temporary challenge access token."
+          },
+          "response": []
+        },
+        {
+          "name": "Token Exchange Leg 2 (jwt-bearer with MFA assertion) (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              },
+              {
+                "key": "DPoP",
+                "value": "{{DPOP_PROOF}}",
+                "description": "Optional: Fresh DPoP Proof JWT when TOKEN_BINDING_MODE=dpop",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{VERIFY_TE_CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{VERIFY_TE_CLIENT_SECRET}}",
+                  "type": "text"
+                },
+                {
+                  "key": "assertion",
+                  "value": "{{ASSERTION_JWT}}",
+                  "type": "text",
+                  "description": "The approved MFA verification assertion JWT fetched from status polling"
+                },
+                {
+                  "key": "scope",
+                  "value": "healthcare:patient:read",
+                  "type": "text"
+                },
+                {
+                  "key": "authorization_details",
+                  "value": "[{\"type\":\"urn:smt:agent:healthcare\",\"operationDetails\":{\"action\":\"patient_read_vip\",\"mrn\":\"MRN123\"}}]",
+                  "type": "text",
+                  "description": "Must re-attach the SAME RAR from Leg 1 so that the OBO carries the Verify-attested RAR"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/oauth2/token",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Leg 2 token exchange. Occurs after the clinician completes the step-up push MFA. Resolves the final OBO token carrying the RAR claims."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. MFA Verification",
+      "description": "Endpoints to trigger and monitor verification push notifications using the challenge token returned in Leg 1.",
+      "item": [
+        {
+          "name": "Get User Factors (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{CHALLENGE_TOKEN}}",
+                "description": "The challenge access token from Leg 1 response"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/factors",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "factors"
+              ]
+            },
+            "description": "Looks up the user's enrolled authentication factors. The application filters this for type='signature' and subType='userPresence' to fetch authenticators for push."
+          },
+          "response": []
+        },
+        {
+          "name": "Trigger Push Verification (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{CHALLENGE_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transactionData\": {\n    \"message\": \"Approve healthcare action\",\n    \"originIpAddress\": \"192.168.222.222\",\n    \"originUserAgent\": \"Healthcare Agent (MCP)\"\n  },\n  \"pushNotification\": {\n    \"send\": true,\n    \"title\": \"Healthcare Agent\",\n    \"message\": \"Approve healthcare action\"\n  },\n  \"authenticationMethods\": [\n    {\n      \"id\": \"{{FACTOR_ID}}\",\n      \"methodType\": \"signature\"\n    }\n  ],\n  \"logic\": \"OR\",\n  \"expiresIn\": 130\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/authenticators/{{AUTHENTICATOR_ID}}/verifications",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "authenticators",
+                "{{AUTHENTICATOR_ID}}",
+                "verifications"
+              ]
+            },
+            "description": "Triggers a signature push notification to the user's mobile app. Response returns a `transactionUri` used for polling."
+          },
+          "response": []
+        },
+        {
+          "name": "Poll Verification Status (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{CHALLENGE_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{TRANSACTION_URI}}?returnJwt=true",
+              "query": [
+                {
+                  "key": "returnJwt",
+                  "value": "true",
+                  "description": "Required so the response contains the assertion JWT in success state"
+                }
+              ]
+            },
+            "description": "Polls the verification status URI returned in the push response. A state of `VERIFY_SUCCESS` yields the `assertion` (JWT) needed for Leg 2."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Shared Signals Framework (SSF) & Antenna",
+      "description": "Endpoints concerning CAEP (Continuous Access Evaluation Profile) session revocation and SCIM user management.",
+      "item": [
+        {
+          "name": "Emit session-revoked Event to Antenna (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sub_id\": {\n    \"format\": \"email\",\n    \"verifyUserId\": \"{{USER_ID}}\",\n    \"email\": \"{{USER_EMAIL}}\"\n  },\n  \"events\": {\n    \"https://schemas.openid.net/secevent/caep/event-type/session-revoked\": {\n      \"event_timestamp\": {{EVENT_TIMESTAMP}},\n      \"initiatingEntity\": \"policy\",\n      \"reasonAdmin\": {\n        \"en\": \"Clinician denied step-up MFA push three times\"\n      },\n      \"reasonUser\": {\n        \"en\": \"Clinician denied step-up MFA push three times\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://localhost:9044/sources/mcp/events",
+              "protocol": "https",
+              "host": [
+                "localhost"
+              ],
+              "port": "9044",
+              "path": [
+                "sources",
+                "mcp",
+                "events"
+              ]
+            },
+            "description": "Publishes a CAEP session-revoked Security Event Token (SET) to the local IBM Antenna container. (Antenna acts as the SSF receiver, which maps this to session deletions on IBM Verify)."
+          },
+          "response": []
+        },
+        {
+          "name": "Fetch User ID by Email (SCIM GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users?count=1&filter=(userName eq \"{{USER_EMAIL}}\")&attributes=id",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users"
+              ],
+              "query": [
+                {
+                  "key": "count",
+                  "value": "1"
+                },
+                {
+                  "key": "filter",
+                  "value": "(userName eq \"{{USER_EMAIL}}\")"
+                },
+                {
+                  "key": "attributes",
+                  "value": "id"
+                }
+              ]
+            },
+            "description": "Searches for an IBM Verify user by their username/email and retrieves their internal UUID (`id`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Reset User Password (SCIM PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/scim+json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"operations\": [\n    {\n      \"op\": \"replace\",\n      \"value\": {\n        \"password\": \"auto-generate\",\n        \"urn:ietf:params:scim:schemas:extension:ibm:2.0:Notification\": {\n          \"notifyManager\": false,\n          \"notifyPassword\": true,\n          \"notifyType\": \"EMAIL\"\n        }\n      }\n    }\n  ],\n  \"schemas\": [\n    \"urn:ietf:params:scim:api:messages:2.0:PatchOp\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users/{{USER_ID}}/passwordResetter?themeId=default",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users",
+                "{{USER_ID}}",
+                "passwordResetter"
+              ],
+              "query": [
+                {
+                  "key": "themeId",
+                  "value": "default"
+                }
+              ]
+            },
+            "description": "Resets the user's password to an auto-generated one and notifies them via email. Used in the SSF receiver's remediation step."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete User Active Sessions (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/auth/sessions/{{USER_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "auth",
+                "sessions",
+                "{{USER_ID}}"
+              ]
+            },
+            "description": "Terminates all active sessions for the user across the entire IBM Verify tenant. This is the endpoint called by the Antenna SSF action handler."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Tenant Provisioning & Admin",
+      "description": "Administrative APIs used to bootstrap Verify, including client credential token fetching, attributes management, access policies, and application creation.",
+      "item": [
+        {
+          "name": "Get Administrative Token (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{VERIFY_ADMIN_CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{VERIFY_ADMIN_CLIENT_SECRET}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/oauth2/token",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "oauth2",
+                "token"
+              ]
+            },
+            "description": "Obtains an administrative access token using client credentials from an API client that has manager permissions on Verify."
+          },
+          "response": []
+        },
+        {
+          "name": "List Custom Attributes (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/attributes",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "attributes"
+              ]
+            },
+            "description": "Lists custom attributes on the tenant to search for our custom CELX rules."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Custom Attribute (CELX) (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"healthcareRarPresent\",\n  \"description\": \"Returns \\\"true\\\" when the request carries a healthcare patient_read or patient_read_vip RAR\",\n  \"sourceType\": \"static\",\n  \"datatype\": \"string\",\n  \"tags\": [\"sso\"],\n  \"multiValued\": false,\n  \"function\": {\n    \"custom\": \"statements:\\n  - context: >\\n      authz := requestContext.getValue(\\\"authz\\\") != \\\"\\\"\\n                ? stringToJson(requestContext.getValue(\\\"authz\\\"))\\n                : []\\n  - context: >\\n      isHealthcareVipRead := context.authz.exists(ad,\\n        ad.type == \\\"urn:smt:agent:healthcare\\\" &&\\n        ad.operationDetails.action == \\\"patient_read_vip\\\")\\n  - return: context.isHealthcareVipRead\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/attributes",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "attributes"
+              ]
+            },
+            "description": "Creates a custom attribute on the tenant evaluated via a CEL rule that extracts the RAR details context and outputs whether a VIP request is present."
+          },
+          "response": []
+        },
+        {
+          "name": "Search Access Policies (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v5.0/policyvault/accesspolicy?search=name=\"HealthcareStepUp\"",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v5.0",
+                "policyvault",
+                "accesspolicy"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "name=\"HealthcareStepUp\""
+                }
+              ]
+            },
+            "description": "Retrieves the ID of a policy by looking up its name."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Access Policy (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"HealthcareStepUp\",\n  \"description\": \"Fire step-up MFA when the request carries a healthcare RAR\",\n  \"enforcementType\": \"fedSSO\",\n  \"rules\": [\n    {\n      \"name\": \"Healthcare step-up\",\n      \"result\": {\n        \"action\": \"ACTION_MFA_ALWAYS\",\n        \"authnMethods\": [\"urn:ibm:security:authentication:asf:macotp\"]\n      },\n      \"conditions\": [{\n        \"type\": \"customAttributes\",\n        \"customAttributes\": [\n          {\n            \"name\": \"{{ATTRIBUTE_ID_PLACEHOLDER}}\",\n            \"opCode\": \"EQ\",\n            \"values\": [\"true\"]\n          }\n        ]\n      }]\n    },\n    {\n      \"name\": \"Default allow\",\n      \"result\": { \"action\": \"ACTION_ALLOW\" }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v5.0/policyvault/accesspolicy",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v5.0",
+                "policyvault",
+                "accesspolicy"
+              ]
+            },
+            "description": "Creates an access policy on the tenant that triggers MFA step-up if the custom attribute CELX rule resolves to \"true\", and otherwise defaults to allow."
+          },
+          "response": []
+        },
+        {
+          "name": "Create OIDC Token Exchange Application (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"vva-healthcare-token-exchange\",\n  \"templateId\": \"998\",\n  \"description\": \"mcp-verify-vault Token Exchange app\",\n  \"providers\": {\n    \"saml\": {\n      \"properties\": {\n        \"companyName\": \"Acme Healthcare\",\n        \"generateUniqueID\": false\n      }\n    },\n    \"sso\": { \"userOptions\": \"oidc\" },\n    \"oidc\": {\n      \"properties\": {\n        \"grantTypes\": {\n          \"authorizationCode\": \"false\",\n          \"implicit\": \"false\",\n          \"deviceFlow\": \"false\",\n          \"ropc\": \"false\",\n          \"jwtBearer\": \"true\",\n          \"policyAuth\": \"false\",\n          \"clientCredentials\": \"false\",\n          \"tokenExchange\": \"true\"\n        },\n        \"redirectUris\": [],\n        \"idTokenSigningAlg\": \"RS256\",\n        \"accessTokenExpiry\": 3600,\n        \"refreshTokenExpiry\": 86400,\n        \"doNotGenerateClientSecret\": \"false\",\n        \"generateRefreshToken\": \"false\",\n        \"sendAllKnownUserAttributes\": \"false\",\n        \"consentType\": \"dpcm\",\n        \"renewRefreshToken\": \"true\",\n        \"additionalConfig\": {\n          \"authorizeRequestMap\": [\n            {\n              \"name\": \"context\",\n              \"custom\": \"statements:\\n- return: requestContext.authorization_details\"\n            }\n          ],\n          \"tokenRequestMap\": [\n            {\n              \"name\": \"context\",\n              \"custom\": \"{ \\\"authz\\\": has(requestContext.authorization_details) ? jsonToString(requestContext.authorization_details) : \\\"\\\" }\"\n            }\n          ],\n          \"tokenResponseMap\": [\n            {\n              \"name\": \"authorization_details\",\n              \"type\": \"parameter\",\n              \"custom\": \"statements:\\n- return: requestContext.authorization_details\"\n            }\n          ],\n          \"actorTokenRequired\": false,\n          \"subjectTokenTypes\": [\"urn:ietf:params:oauth:token-type:access_token\"],\n          \"requestedTokenTypes\": [\"urn:ietf:params:oauth:token-type:access_token\"],\n          \"responseTypes\": [],\n          \"responseModes\": [],\n          \"logoutOption\": \"none\",\n          \"exchangeForSSOSessionOption\": \"default\",\n          \"clientAuthMethod\": \"default\",\n          \"requestObjectParametersOnly\": false,\n          \"useUserDefaultEntitlements\": true,\n          \"dpopBoundAccessTokens\": false,\n          \"oidcv3\": true,\n          \"requirePushAuthorize\": false,\n          \"validateDPoPProofJti\": false,\n          \"certificateBoundAccessTokens\": false,\n          \"requestObjectSigningAlg\": \"RS256\",\n          \"authorizeRspSigningAlg\": \"RS256\",\n          \"authorizeRspEncryptionEnc\": \"none\",\n          \"authorizeRspEncryptionAlg\": \"none\",\n          \"dpopProofSigningAlg\": \"RS256\",\n          \"requestObjectMaxExpFromNbf\": 1800,\n          \"requestObjectRequireExp\": true,\n          \"suppressDefaultClaims\": false\n        },\n        \"idTokenEncryptAlg\": \"none\",\n        \"idTokenEncryptEnc\": \"none\"\n      },\n      \"scopes\": [\n        { \"name\": \"healthcare:patient:read\", \"description\": \"Read a patient record\" }\n      ],\n      \"restrictScopes\": \"true\",\n      \"entitlements\": [],\n      \"restrictEntitlements\": false,\n      \"grantProperties\": { \"generateDeviceFlowQRCode\": \"false\" },\n      \"token\": { \"accessTokenType\": \"jwt\" },\n      \"consentAction\": \"always_prompt\",\n      \"requirePkceVerification\": \"true\"\n    }\n  },\n  \"applicationState\": true,\n  \"approvalRequired\": false,\n  \"signonState\": true,\n  \"visibleOnLaunchpad\": false,\n  \"customization\": { \"themeId\": \"default\" },\n  \"authPolicy\": {\n    \"id\": \"{{POLICY_ID}}\",\n    \"name\": \"HealthcareStepUp\",\n    \"grantTypes\": [{ \"tokenExchange\": true }]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/applications",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "applications"
+              ]
+            },
+            "description": "Registers the Token Exchange client app with the specific token maps to propagate RAR details, bind the access policy, and enable token-exchange and jwt-bearer grants."
+          },
+          "response": []
+        },
+        {
+          "name": "Set Automatic Access Entitlements (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"birthRightAccess\": true,\n  \"requestAccess\": false,\n  \"additions\": [],\n  \"deletions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/owner/applications/{{APP_ID}}/entitlements",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "owner",
+                "applications",
+                "{{APP_ID}}",
+                "entitlements"
+              ]
+            },
+            "description": "Enables \"Automatic access for all users and groups\" for the OIDC application. This ensures users do not hit access denied errors on login."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Identity Agent (IIA) MCP Server API",
+      "description": "REST endpoints exposed by the IIA MCP Server (default port 3010) for control, health checks, event ingestion, session lifecycle, and fanning out MCP tool calls.",
+      "item": [
+        {
+          "name": "Health Check (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/health",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Checks the health status of the IIA MCP server, listing the number of active tools."
+          },
+          "response": []
+        },
+        {
+          "name": "Unkill Session (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{MCP_BEARER_TOKEN}}",
+                "description": "UI app introspectable bearer token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{X_USER_ID}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/unkill",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "unkill"
+              ]
+            },
+            "description": "Manually resets the anomaly tracking metrics and unkills/reactivates a user's session on the MCP server."
+          },
+          "response": []
+        },
+        {
+          "name": "Kill Session (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{MCP_BEARER_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{X_USER_ID}}\",\n  \"reason\": \"Manual administrative termination\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/kill",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "kill"
+              ]
+            },
+            "description": "Immediately invalidates a user's session state on the MCP server and triggers a CAEP session-revoked event."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Message Turn (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{MCP_BEARER_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{X_USER_ID}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/mark-message",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "mark-message"
+              ]
+            },
+            "description": "Marks a chat interaction turn for message rate limit checking (anomaly detection). Returns whether the limit was exceeded (which terminates the session)."
+          },
+          "response": []
+        },
+        {
+          "name": "Emit Security Event (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{MCP_BEARER_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"agent:custom_event\",\n  \"userId\": \"{{X_USER_ID}}\",\n  \"detail\": \"Additional custom metadata for the event feed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/event",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "event"
+              ]
+            },
+            "description": "Pushes a security or lifecycle event directly into the IIA's audit/events ring buffer."
+          },
+          "response": []
+        },
+        {
+          "name": "Get SSE Events Feed (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{MCP_BEARER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/events",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Establishes a Server-Sent Events (SSE) stream to consume the IIA security event feed in real-time."
+          },
+          "response": []
+        },
+        {
+          "name": "SSE MCP Connection (GET)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/sse",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "sse"
+              ]
+            },
+            "description": "Establishes the Server-Sent Events connection for remote MCP JSON-RPC clients."
+          },
+          "response": []
+        },
+        {
+          "name": "Post MCP Message (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"method\": \"tools/list\",\n  \"id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{IIA_MCP_URL}}/messages",
+              "host": [
+                "{{IIA_MCP_URL}}"
+              ],
+              "path": [
+                "messages"
+              ]
+            },
+            "description": "Receives JSON-RPC messages from the client over the SSE channel."
+          },
+          "response": []
+        },
+        {
+          "name": "Tool Executions",
+          "description": "MCP Tool executions dispatched by making POST /tool calls with header-based user context. IBM Verify token-exchange validation, access policy checks, and SCIM delegation logic happen behind this endpoint.",
+          "item": [
+            {
+              "name": "list_users (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "x-user-token",
+                    "value": "{{X_USER_TOKEN}}",
+                    "description": "Clinician delegated access token"
+                  },
+                  {
+                    "key": "x-user-id",
+                    "value": "{{X_USER_ID}}"
+                  },
+                  {
+                    "key": "x-user-email",
+                    "value": "{{X_USER_EMAIL}}"
+                  },
+                  {
+                    "key": "x-user-id-token",
+                    "value": "{{X_USER_ID_TOKEN}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"list_users\",\n  \"arguments\": {\n    \"search\": \"{{USER_EMAIL}}\",\n    \"count\": 10\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Executes 'list_users' tool. Search parameter triggers the cascades lookup strategy supporting realm-suffixed stores."
+              },
+              "response": []
+            },
+            {
+              "name": "get_user (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"get_user\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Gets full details of a user by UUID."
+              },
+              "response": []
+            },
+            {
+              "name": "list_groups (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"list_groups\",\n  \"arguments\": {\n    \"filter\": \"displayName co \\\"Engineering\\\"\",\n    \"count\": 50\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Lists IBM Verify user groups."
+              },
+              "response": []
+            },
+            {
+              "name": "get_group (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"get_group\",\n  \"arguments\": {\n    \"groupId\": \"{{GROUP_ID}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Retrieves group membership array inline."
+              },
+              "response": []
+            },
+            {
+              "name": "list_applications (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"list_applications\",\n  \"arguments\": {\n    \"search\": \"IIA\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Lists all SAML/OIDC apps registered."
+              },
+              "response": []
+            },
+            {
+              "name": "get_application (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"get_application\",\n  \"arguments\": {\n    \"applicationId\": \"{{APPLICATION_ID}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Retrieves application settings and policy bindings."
+              },
+              "response": []
+            },
+            {
+              "name": "list_access_policies (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"list_access_policies\",\n  \"arguments\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Lists Verify policy vault access policies."
+              },
+              "response": []
+            },
+            {
+              "name": "introspect_token (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"introspect_token\",\n  \"arguments\": {\n    \"token\": \"{{X_USER_TOKEN}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Introspects access tokens to check active states."
+              },
+              "response": []
+            },
+            {
+              "name": "list_verify_events (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"list_verify_events\",\n  \"arguments\": {\n    \"size\": 50,\n    \"sortOrder\": \"desc\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Lists raw audit logs from IBM Verify."
+              },
+              "response": []
+            },
+            {
+              "name": "count_verify_events (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"count_verify_events\",\n  \"arguments\": {\n    \"fromMs\": 1782782782000,\n    \"toMs\": 1782786382000,\n    \"eventTypes\": [\"authentication\"]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Calculates event frequency metrics over a specified window."
+              },
+              "response": []
+            },
+            {
+              "name": "list_verify_reports (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"list_verify_reports\",\n  \"arguments\": {}\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Lists the catalog of pre-aggregated audit reports."
+              },
+              "response": []
+            },
+            {
+              "name": "get_verify_report (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"get_verify_report\",\n  \"arguments\": {\n    \"reportName\": \"auth_total_logins\",\n    \"filters\": {\n      \"FROM\": \"1782782782000\",\n      \"TO\": \"1782786382000\"\n    }\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Fetches raw aggregate report data."
+              },
+              "response": []
+            },
+            {
+              "name": "get_auth_login_report (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"get_auth_login_report\",\n  \"arguments\": {\n    \"fromMs\": 1782782782000,\n    \"toMs\": 1782786382000,\n    \"username\": \"{{USER_EMAIL}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Fetches successful, failed, and unique user login counts."
+              },
+              "response": []
+            },
+            {
+              "name": "create_user (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"create_user\",\n  \"arguments\": {\n    \"userName\": \"testuser@securemytechnology.com\",\n    \"givenName\": \"Test\",\n    \"familyName\": \"User\",\n    \"email\": \"testuser@securemytechnology.com\",\n    \"groups\": [\"Engineering\"],\n    \"active\": true,\n    \"sendNotification\": false\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Creates a user. Requires admin role and runs through the RAR-backed PostgreSQL credential issuing pipeline."
+              },
+              "response": []
+            },
+            {
+              "name": "update_user (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"update_user\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\",\n    \"operations\": [\n      { \"op\": \"replace\", \"path\": \"displayName\", \"value\": \"Test User Updated\" }\n    ]\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Updates user attributes using SCIM PatchOp operations. Requires admin role."
+              },
+              "response": []
+            },
+            {
+              "name": "add_user_to_group (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"add_user_to_group\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\",\n    \"groupName\": \"Engineering\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Adds user to a SCIM group. Requires admin role."
+              },
+              "response": []
+            },
+            {
+              "name": "remove_user_from_group (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"remove_user_from_group\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\",\n    \"groupName\": \"Engineering\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Removes user from a SCIM group. Destructive operation."
+              },
+              "response": []
+            },
+            {
+              "name": "deactivate_user (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"deactivate_user\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\",\n    \"reason\": \"Clinician deactivation request\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Deactivates a user (sets active=false). Sensitive Tier 3 operation."
+              },
+              "response": []
+            },
+            {
+              "name": "revoke_user_sessions (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"revoke_user_sessions\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\",\n    \"reason\": \"Suspicious activities reported\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Revokes active user sessions. Sensitive Tier 3 operation."
+              },
+              "response": []
+            },
+            {
+              "name": "delete_user (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"delete_user\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Irreversibly deletes user. Blocked Tier 4 operation."
+              },
+              "response": []
+            },
+            {
+              "name": "grant_admin_role (POST)",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "x-user-token", "value": "{{X_USER_TOKEN}}" },
+                  { "key": "x-user-id", "value": "{{X_USER_ID}}" },
+                  { "key": "x-user-email", "value": "{{X_USER_EMAIL}}" },
+                  { "key": "x-user-id-token", "value": "{{X_USER_ID_TOKEN}}" },
+                  { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"grant_admin_role\",\n  \"arguments\": {\n    \"userId\": \"{{USER_ID}}\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "url": {
+                  "raw": "{{IIA_MCP_URL}}/tool",
+                  "host": [
+                    "{{IIA_MCP_URL}}"
+                  ],
+                  "path": [
+                    "tool"
+                  ]
+                },
+                "description": "Grants admin privileges to user. Blocked Tier 4 operation."
+              },
+              "response": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. IBM Verify - SCIM, Reports & Events (Direct API)",
+      "description": "Requests going directly to IBM Verify API endpoints called by the IIA MCP server. Illustrates how Verify gates operations depending on client scopes and access policies.",
+      "item": [
+        {
+          "name": "SCIM List Users (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{X_USER_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users?filter=userName eq \"{{USER_EMAIL}}\"&count=10",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "userName eq \"{{USER_EMAIL}}\""
+                },
+                {
+                  "key": "count",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Lists users directly via SCIM 2.0. Supports filtering by userName, active, emails.value."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Get User (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{X_USER_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users/{{USER_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users",
+                "{{USER_ID}}"
+              ]
+            },
+            "description": "Gets user profile details directly by ID."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Create User (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{X_USER_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/scim+json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemas\": [\n    \"urn:ietf:params:scim:schemas:core:2.0:User\",\n    \"urn:ietf:params:scim:schemas:extension:ibm:2.0:User\",\n    \"urn:ietf:params:scim:schemas:extension:ibm:2.0:Notification\"\n  ],\n  \"userName\": \"testuser@securemytechnology.com\",\n  \"name\": {\n    \"givenName\": \"Test\",\n    \"familyName\": \"User\"\n  },\n  \"emails\": [\n    { \"value\": \"testuser@securemytechnology.com\", \"type\": \"work\" }\n  ],\n  \"active\": true,\n  \"urn:ietf:params:scim:schemas:extension:ibm:2.0:User\": {\n    \"customAttributes\": [\n      { \"name\": \"isMobile\", \"values\": [\"true\"] }\n    ]\n  },\n  \"urn:ietf:params:scim:schemas:extension:ibm:2.0:Notification\": {\n    \"notifyType\": \"NONE\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users"
+              ]
+            },
+            "description": "Creates user directly via SCIM. Sets isMobile=true custom attribute."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Update User (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/scim+json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemas\": [\n    \"urn:ietf:params:scim:api:messages:2.0:PatchOp\"\n  ],\n  \"Operations\": [\n    {\n      \"op\": \"replace\",\n      \"path\": \"displayName\",\n      \"value\": \"Test User Edited\"\n    },\n    {\n      \"op\": \"add\",\n      \"path\": \"urn:ietf:params:scim:schemas:extension:ibm:2.0:Notification:notifyType\",\n      \"value\": \"NONE\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users/{{USER_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users",
+                "{{USER_ID}}"
+              ]
+            },
+            "description": "Applies a PatchOp update to the user. Requires admin token."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Delete User (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{X_USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Users/{{USER_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Users",
+                "{{USER_ID}}"
+              ]
+            },
+            "description": "Irreversibly deletes user. Blocked by Verify access policy in standard IIA configurations."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM List Groups (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{X_USER_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Groups?filter=displayName eq \"Engineering\"&count=50",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Groups"
+              ],
+              "query": [
+                {
+                  "key": "filter",
+                  "value": "displayName eq \"Engineering\""
+                },
+                {
+                  "key": "count",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "Lists SCIM groups and member counts."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Get Group (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{X_USER_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/scim+json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Groups/{{GROUP_ID}}?attributes=displayName,members",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Groups",
+                "{{GROUP_ID}}"
+              ],
+              "query": [
+                {
+                  "key": "attributes",
+                  "value": "displayName,members"
+                }
+              ]
+            },
+            "description": "Gets group details along with the inline members array containing detailed user profiles."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Add Member to Group (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/scim+json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemas\": [\"urn:ietf:params:scim:api:messages:2.0:PatchOp\"],\n  \"Operations\": [\n    {\n      \"op\": \"add\",\n      \"path\": \"members\",\n      \"value\": [{ \"value\": \"{{USER_ID}}\", \"type\": \"user\" }]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Groups/{{GROUP_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Groups",
+                "{{GROUP_ID}}"
+              ]
+            },
+            "description": "Adds user to a group. Note the required `type: \"user\"` attribute in the value."
+          },
+          "response": []
+        },
+        {
+          "name": "SCIM Remove Member from Group (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/scim+json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"schemas\": [\"urn:ietf:params:scim:api:messages:2.0:PatchOp\"],\n  \"Operations\": [\n    {\n      \"op\": \"remove\",\n      \"path\": \"members[value eq \\\"{{USER_ID}}\\\"]\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v2.0/Groups/{{GROUP_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v2.0",
+                "Groups",
+                "{{GROUP_ID}}"
+              ]
+            },
+            "description": "Removes user from a group via filter-based path in PatchOp."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Token via client_credentials (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "grant_type",
+                  "value": "client_credentials",
+                  "type": "text"
+                },
+                {
+                  "key": "client_id",
+                  "value": "{{IIA_AGENT_CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{IIA_AGENT_CLIENT_SECRET}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/endpoint/default/token",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "endpoint",
+                "default",
+                "token"
+              ]
+            },
+            "description": "Fetches OAuth token using client_credentials grant for application and reports clients."
+          },
+          "response": []
+        },
+        {
+          "name": "List Applications (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/applications",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "applications"
+              ]
+            },
+            "description": "Lists all registered applications on the tenant. Requires admin token."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Application Details (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/applications/{{APPLICATION_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "applications",
+                "{{APPLICATION_ID}}"
+              ]
+            },
+            "description": "Gets full configuration settings of a specific application."
+          },
+          "response": []
+        },
+        {
+          "name": "Introspect Token (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/x-www-form-urlencoded"
+              }
+            ],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "client_id",
+                  "value": "{{VERIFY_UI_CLIENT_ID}}",
+                  "type": "text"
+                },
+                {
+                  "key": "client_secret",
+                  "value": "{{VERIFY_UI_CLIENT_SECRET}}",
+                  "type": "text"
+                },
+                {
+                  "key": "token",
+                  "value": "{{X_USER_TOKEN}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/oauth2/introspect",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "oauth2",
+                "introspect"
+              ]
+            },
+            "description": "Introspects an access token directly against Verify."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete User Sessions (DELETE)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/auth/sessions?search=userid={{USER_ID}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "auth",
+                "sessions"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "userid={{USER_ID}}"
+                }
+              ]
+            },
+            "description": "Deletes sessions using user ID query filtering."
+          },
+          "response": []
+        },
+        {
+          "name": "List Access Policies (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v5.0/policyvault/accesspolicy",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v5.0",
+                "policyvault",
+                "accesspolicy"
+              ]
+            },
+            "description": "Lists all access policies in the tenant."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Audit Event Stream (GET)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/events?from={{EVENT_FROM_MS}}&to={{EVENT_TO_MS}}&size=50&sort_order=desc",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "{{EVENT_FROM_MS}}",
+                  "description": "Lower bound epoch ms (Verify retains 90 days)"
+                },
+                {
+                  "key": "to",
+                  "value": "{{EVENT_TO_MS}}"
+                },
+                {
+                  "key": "size",
+                  "value": "50"
+                },
+                {
+                  "key": "sort_order",
+                  "value": "desc"
+                }
+              ]
+            },
+            "description": "Reads raw tenant audit, sso, authentication, and management logs. Supports search_after cursoring."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Generic Report (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"FROM\": \"{{EVENT_FROM_MS}}\",\n  \"TO\": \"{{EVENT_TO_MS}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/reports/{{REPORT_NAME}}",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "reports",
+                "{{REPORT_NAME}}"
+              ]
+            },
+            "description": "POSTs query filters directly to get the pre-aggregated report catalog statistics."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Auth Total Logins Report (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{ADMIN_TOKEN}}"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"FROM\": \"{{EVENT_FROM_MS}}\",\n  \"TO\": \"{{EVENT_TO_MS}}\",\n  \"USERNAME\": \"\\\"{{USER_EMAIL}}\\\"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "https://{{VERIFY_TENANT_HOST}}/v1.0/reports/auth_total_logins",
+              "protocol": "https",
+              "host": [
+                "{{VERIFY_TENANT_HOST}}"
+              ],
+              "path": [
+                "v1.0",
+                "reports",
+                "auth_total_logins"
+              ]
+            },
+            "description": "Direct aggregates for login activity. Note the nested quotes inside the USERNAME filter string."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "key": "VERIFY_TENANT_HOST",
+      "value": "demos.verify.ibm.com",
+      "type": "string"
+    },
+    {
+      "key": "VERIFY_UI_CLIENT_ID",
+      "value": "ui-client-id",
+      "type": "string"
+    },
+    {
+      "key": "VERIFY_UI_CLIENT_SECRET",
+      "value": "ui-client-secret",
+      "type": "string"
+    },
+    {
+      "key": "VERIFY_TE_CLIENT_ID",
+      "value": "te-client-id",
+      "type": "string"
+    },
+    {
+      "key": "VERIFY_TE_CLIENT_SECRET",
+      "value": "te-client-secret",
+      "type": "string"
+    },
+    {
+      "key": "VERIFY_ADMIN_CLIENT_ID",
+      "value": "admin-client-id",
+      "type": "string"
+    },
+    {
+      "key": "VERIFY_ADMIN_CLIENT_SECRET",
+      "value": "admin-client-secret",
+      "type": "string"
+    },
+    {
+      "key": "ADMIN_TOKEN",
+      "value": "admin-bearer-token",
+      "type": "string"
+    },
+    {
+      "key": "CLINICIAN_TOKEN",
+      "value": "clinician-access-token",
+      "type": "string"
+    },
+    {
+      "key": "CHALLENGE_TOKEN",
+      "value": "mfa-challenge-token",
+      "type": "string"
+    },
+    {
+      "key": "AUTHENTICATOR_ID",
+      "value": "authenticator-id",
+      "type": "string"
+    },
+    {
+      "key": "FACTOR_ID",
+      "value": "factor-id",
+      "type": "string"
+    },
+    {
+      "key": "TRANSACTION_URI",
+      "value": "https://demos.verify.ibm.com/v1.0/authenticators/authenticator-id/verifications/tx-id",
+      "type": "string"
+    },
+    {
+      "key": "ASSERTION_JWT",
+      "value": "mfa-assertion-jwt",
+      "type": "string"
+    },
+    {
+      "key": "USER_ID",
+      "value": "user-id",
+      "type": "string"
+    },
+    {
+      "key": "USER_EMAIL",
+      "value": "rgraham@us.ibm.com",
+      "type": "string"
+    },
+    {
+      "key": "PKCE_VERIFIER",
+      "value": "some-long-random-string",
+      "type": "string"
+    },
+    {
+      "key": "PKCE_CHALLENGE",
+      "value": "code-challenge-from-verifier",
+      "type": "string"
+    },
+    {
+      "key": "STATE",
+      "value": "random-state-string",
+      "type": "string"
+    },
+    {
+      "key": "AUTHORIZATION_CODE",
+      "value": "auth-code",
+      "type": "string"
+    },
+    {
+      "key": "EVENT_TIMESTAMP",
+      "value": "1782782782",
+      "type": "string"
+    },
+    {
+      "key": "POLICY_ID",
+      "value": "policy-id",
+      "type": "string"
+    },
+    {
+      "key": "APP_ID",
+      "value": "app-id",
+      "type": "string"
+    },
+    {
+      "key": "ATTRIBUTE_ID_PLACEHOLDER",
+      "value": "attribute-id",
+      "type": "string"
+    },
+    {
+      "key": "IIA_MCP_URL",
+      "value": "http://localhost:3010",
+      "type": "string"
+    },
+    {
+      "key": "MCP_BEARER_TOKEN",
+      "value": "mcp-bearer-token-for-control-endpoints",
+      "type": "string"
+    },
+    {
+      "key": "X_USER_TOKEN",
+      "value": "x-user-delegation-bearer-token",
+      "type": "string"
+    },
+    {
+      "key": "X_USER_ID",
+      "value": "user-id",
+      "type": "string"
+    },
+    {
+      "key": "X_USER_EMAIL",
+      "value": "rgraham@us.ibm.com",
+      "type": "string"
+    },
+    {
+      "key": "X_USER_ID_TOKEN",
+      "value": "x-user-id-token",
+      "type": "string"
+    },
+    {
+      "key": "GROUP_ID",
+      "value": "group-id",
+      "type": "string"
+    },
+    {
+      "key": "APPLICATION_ID",
+      "value": "application-id",
+      "type": "string"
+    },
+    {
+      "key": "EVENT_FROM_MS",
+      "value": "1782782782000",
+      "type": "string"
+    },
+    {
+      "key": "EVENT_TO_MS",
+      "value": "1782786382000",
+      "type": "string"
+    },
+    {
+      "key": "REPORT_NAME",
+      "value": "auth_total_logins",
+      "type": "string"
+    },
+    {
+      "key": "IIA_AGENT_CLIENT_ID",
+      "value": "iia-agent",
+      "type": "string"
+    },
+    {
+      "key": "IIA_AGENT_CLIENT_SECRET",
+      "value": "iia-agent-secret",
+      "type": "string"
+    }
+  ]
+}

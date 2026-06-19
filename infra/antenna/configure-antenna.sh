@@ -71,8 +71,14 @@ except (json.JSONDecodeError, KeyError, TypeError):
 "
 }
 
-CID=$(fetch_kv "${VAULT_SSF_CLIENT_ID_PATH}" SSF_CLIENT_ID || echo "")
-CSEC=$(fetch_kv "${VAULT_SSF_CLIENT_SECRET_PATH}" SSF_CLIENT_SECRET || echo "")
+# Accept the conventional `value` field (matches every other secret in this
+# cookbook — VERIFY_*, ANTHROPIC, OKTA_API_TOKEN) and fall back to a named
+# field, so a customer can't get the field name wrong and silently end up with
+# an unconfigured stream ("partitioner not ready").
+CID=$(fetch_kv "${VAULT_SSF_CLIENT_ID_PATH}" value || echo "")
+[[ -z "$CID" ]] && CID=$(fetch_kv "${VAULT_SSF_CLIENT_ID_PATH}" SSF_CLIENT_ID || echo "")
+CSEC=$(fetch_kv "${VAULT_SSF_CLIENT_SECRET_PATH}" value || echo "")
+[[ -z "$CSEC" ]] && CSEC=$(fetch_kv "${VAULT_SSF_CLIENT_SECRET_PATH}" SSF_CLIENT_SECRET || echo "")
 
 # Guard pattern (from feedback_cookbook_idempotent_bootstrap_safety): never
 # overwrite rendered configs with empty creds. If we did, the next run of
@@ -85,15 +91,15 @@ if [[ -z "$CID" || -z "$CSEC" ]]; then
   echo "  1. VAULT_TOKEN in infra/antenna/.env is wrong. The dev-mode default" >&2
   echo "     is 'vva-dev-root-token' (NOT 'root'). Verify:" >&2
   echo "       docker exec -e VAULT_TOKEN=vva-dev-root-token vva-vault \\\\" >&2
-  echo "         vault kv get -field=SSF_CLIENT_ID secret/SSF_CLIENT_ID" >&2
+  echo "         vault kv get -field=value secret/SSF_CLIENT_ID" >&2
   echo "" >&2
   echo "  2. You have not created the SSF management API client yet (chapter 14" >&2
   echo "     step 1). Verify Admin UI -> Security -> API -> Create API client" >&2
   echo "     named 'mcp-ssf-shared-signals' with five entitlements, then:" >&2
   echo "       docker exec -e VAULT_TOKEN=vva-dev-root-token vva-vault \\\\" >&2
-  echo "         vault kv put secret/SSF_CLIENT_ID SSF_CLIENT_ID=<paste>" >&2
+  echo "         vault kv put secret/SSF_CLIENT_ID value=<paste>" >&2
   echo "       docker exec -e VAULT_TOKEN=vva-dev-root-token vva-vault \\\\" >&2
-  echo "         vault kv put secret/SSF_CLIENT_SECRET SSF_CLIENT_SECRET=<paste>" >&2
+  echo "         vault kv put secret/SSF_CLIENT_SECRET value=<paste>" >&2
   echo "" >&2
   echo "See docs/ssf-setup.md chapter 14 for the full walkthrough." >&2
   exit 1

@@ -31,11 +31,11 @@ Land the credential in Vault:
 ```bash
 docker exec -e VAULT_TOKEN=vva-dev-root-token vva-vault \
   vault kv put secret/SSF_CLIENT_ID \
-    SSF_CLIENT_ID=<paste-client-id-from-admin-ui>
+    value=<paste-client-id-from-admin-ui>
 
 docker exec -e VAULT_TOKEN=vva-dev-root-token vva-vault \
   vault kv put secret/SSF_CLIENT_SECRET \
-    SSF_CLIENT_SECRET=<paste-client-secret-from-admin-ui>
+    value=<paste-client-secret-from-admin-ui>
 ```
 
 Expected for each command:
@@ -60,7 +60,7 @@ You can confirm the credential is in Vault before continuing:
 
 ```bash
 docker exec -e VAULT_TOKEN=vva-dev-root-token vva-vault \
-  vault kv get -field=SSF_CLIENT_ID secret/SSF_CLIENT_ID
+  vault kv get -field=value secret/SSF_CLIENT_ID
 ```
 
 That should echo the client id you just pasted. If you get an empty value or a "no value found" error, the `vault kv put` above didn't take — re-run it.
